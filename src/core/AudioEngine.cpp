@@ -86,10 +86,14 @@ void AudioEngine::setModule(SoundModule* mod) {
 
     if (mod) {
         bb_set_ft2_volume_ramping(mod, m_ft2VolumeRamping);
+        mod->setAmigaSound(m_amigaSound);
+        mod->setDefaultStereoSeparation(m_stereoSeparation);
         fillState();
         auto prev = std::make_unique<SoundModule>();
         if (prev->newModule(1)) {
             bb_arm_preview_module_loop(prev.get());
+            prev->setAmigaFormat(mod->isAmigaFormat());
+            prev->setAmigaSound(m_amigaSound);
             m_previewMod = std::move(prev);
         }
         m_thread = std::thread(&AudioEngine::run, this);
@@ -188,6 +192,17 @@ void AudioEngine::setAudioConfig(int deviceIndex, int sampleRate) {
 void AudioEngine::setFT2VolumeRamping(bool enabled) {
     m_ft2VolumeRamping = enabled;
     if (m_mod) bb_set_ft2_volume_ramping(m_mod, enabled);
+}
+
+void AudioEngine::setAmigaSound(SoundModule::AmigaSound mode) {
+    m_amigaSound = mode;
+    if (m_mod)        m_mod->setAmigaSound(mode);
+    if (m_previewMod) m_previewMod->setAmigaSound(mode);
+}
+
+void AudioEngine::setStereoSeparation(int percent) {
+    m_stereoSeparation = percent;
+    if (m_mod) m_mod->setDefaultStereoSeparation(percent);
 }
 
 std::vector<AudioDeviceInfo> AudioEngine::getDevices() const {

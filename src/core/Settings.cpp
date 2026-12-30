@@ -1,4 +1,5 @@
 #include "Settings.h"
+#include <algorithm>
 #include <fstream>
 #include <filesystem>
 #include <cstdlib>
@@ -30,6 +31,8 @@ void Settings::load(const std::string& path)
             else if (key == "wrapCursor")       wrapCursor       = (val == "1");
             else if (key == "continuousScroll") continuousScroll = (val == "1");
             else if (key == "ft2VolumeRamping") ft2VolumeRamping = (val == "1");
+            else if (key == "resampling")       resampling       = std::clamp(std::stoi(val), 0, 2);
+            else if (key == "stereoSeparation") stereoSeparation = std::clamp(std::stoi(val), 0, 200);
             else if (key == "glowLogo")    glowLogo    = std::stoi(val);
             else if (key == "glowVU")      glowVU      = std::stoi(val);
             else if (key == "glowPattern") glowPattern = std::stoi(val);
@@ -54,6 +57,8 @@ void Settings::save(const std::string& path) const
     f << "wrapCursor="       << (wrapCursor       ? "1" : "0") << "\n";
     f << "continuousScroll="  << (continuousScroll  ? "1" : "0") << "\n";
     f << "ft2VolumeRamping="  << (ft2VolumeRamping  ? "1" : "0") << "\n";
+    f << "resampling="        << resampling        << "\n";
+    f << "stereoSeparation="  << stereoSeparation  << "\n";
     f << "glowLogo="    << glowLogo    << "\n";
     f << "glowVU="      << glowVU      << "\n";
     f << "glowPattern=" << glowPattern << "\n";

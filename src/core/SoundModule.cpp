@@ -224,6 +224,7 @@ std::size_t SoundModule::read(int samplerate, std::size_t count, float* left, fl
     if (!m_loaded || !left || !right || count == 0) return 0;
 
     initMixer(samplerate, 2);
+    applyAmigaSound();
 
     auto& sf = m_impl->sf;
     sf.ResetMixStat();
@@ -590,6 +591,38 @@ void SoundModule::setRenderParam(RenderParam param, int value) {
         }
         default: break;
     }
+}
+
+// ── Amiga sound ───────────────────────────────────────────────────────────────
+
+bool SoundModule::isAmigaFormat() const {
+    return m_impl->sf.m_SongFlags[OpenMPT::SONG_ISAMIGA];
+}
+
+void SoundModule::setAmigaFormat(bool amiga) {
+    m_impl->sf.m_SongFlags.set(OpenMPT::SONG_ISAMIGA, amiga);
+}
+
+void SoundModule::setDefaultStereoSeparation(int percent) {
+    if (!isAmigaFormat() || percent == m_defaultStereoSep) return;
+    m_defaultStereoSep = percent;
+    setRenderParam(RENDER_STEREOSEPARATION_PERCENT, percent);
+}
+
+void SoundModule::applyAmigaSound() {
+    using OpenMPT::Resampling::AmigaFilter;
+    AmigaFilter filter = AmigaFilter::Off;
+    switch (m_amigaSound.load()) {
+        case AmigaSound::Off:   break;
+        case AmigaSound::A500:  filter = AmigaFilter::A500;  break;
+        case AmigaSound::A1200: filter = AmigaFilter::A1200; break;
+    }
+    // Set directly rather than via SetResamplerSettings(), which would also rebuild
+    // unrelated filter tables on the audio thread.
+    auto& sf = m_impl->sf;
+    if (sf.m_Resampler.m_Settings.emulateAmiga == filter) return;
+    sf.m_Resampler.m_Settings.emulateAmiga = filter;
+    sf.InitAmigaResampler();
 }
 
 // ── Note preview ──────────────────────────────────────────────────────────────

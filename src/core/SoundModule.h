@@ -1,4 +1,5 @@
 #pragma once
+#include <atomic>
 #include <string>
 #include <vector>
 #include <cstdint>
@@ -27,6 +28,9 @@ public:
         RENDER_INTERPOLATIONFILTER_LENGTH = 3,
         RENDER_VOLUMERAMPING_STRENGTH     = 4,
     };
+
+    // Paula emulation for Amiga-format modules (MOD, MED, OKT, ...). Other formats ignore it.
+    enum class AmigaSound : int { Off = 0, A500 = 1, A1200 = 2 };
 
     // Format command IDs (mirrors openmpt::module::command_* values)
     enum CellCommand {
@@ -108,6 +112,19 @@ public:
     int  getRenderParam(RenderParam param) const;
     void setRenderParam(RenderParam param, int value);
 
+    // Safe to call from any thread, also during playback: read() applies it on the audio thread.
+    void setAmigaSound(AmigaSound mode) { m_amigaSound.store(mode); }
+    // True if this module's format qualifies for Paula emulation.
+    bool isAmigaFormat() const;
+    // Marks this module as Amiga-format (used so previews match the song they belong to).
+    void setAmigaFormat(bool amiga);
+    // True if emulation is on for this module, which overrides the interpolation setting.
+    bool usesAmigaSound() const { return isAmigaFormat() && m_amigaSound.load() != AmigaSound::Off; }
+
+    // Applies the app-wide stereo separation (percent) to Amiga-format modules. Does nothing if
+    // that value was already applied, so a per-song adjustment survives switching songs.
+    void setDefaultStereoSeparation(int percent);
+
     // ── Note preview ──────────────────────────────────────────────────────────
     int  playNote(int instrument, int note, double volume, double panning);
     void stopNote(int channel);
@@ -143,5 +160,9 @@ private:
     std::vector<SubsongData> m_subsongs;
     int m_subsong = 0;
 
+    std::atomic<AmigaSound> m_amigaSound {AmigaSound::Off};
+    int m_defaultStereoSep = -1;  // last value from setDefaultStereoSeparation(); -1 = none
+
     void computeSubsongs();
+    void applyAmigaSound();  // audio thread only
 };

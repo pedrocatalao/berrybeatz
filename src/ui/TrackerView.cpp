@@ -767,22 +767,28 @@ void TrackerView::drawPatternPanel(float /*x*/, float /*y*/, float /*w*/, float 
                             return {abs - s.startAbs, s.rpb, s.rpm, s.orderIdx};
                     return {abs, rpb, rpm, curOrder};
                 };
-                cdl->PushClipRect({cp.x, cp.y}, {cp.x + m_rowNumW, cp.y + m_chanH}, true);
-                for (int i = 0; i < nFit; i++) {
-                    int32_t absRow   = topAbs - 1 - i;
+                // Extend through the cell padding to where ImGui starts clipping the real rows
+                // (header bottom + 1px), so numbers cross the header edge without a gap.
+                const float clipBot = cp.y + m_chanH + ImGui::GetStyle().CellPadding.y + 1.f;
+                cdl->PushClipRect({cp.x, cp.y}, {cp.x + m_rowNumW, clipBot}, false);
+                // i = 0 is the row partly hidden under the header (only when scrolled mid-row);
+                // i >= 1 are the rows fully above it. All move up with the real rows.
+                for (int i = (frac > 0.f ? 0 : 1); i <= nFit; i++) {
+                    int32_t absRow   = topAbs - i;
                     if (absRow < 0) break;
                     auto    gi       = ghostInfo(absRow);
                     bool    isMeasure = (gi.local % gi.rpm == 0);
                     bool    isBeat    = (gi.local % gi.rpb == 0) && !isMeasure;
-                    float   yPos     = floorf(cp.y + m_chanH - m_rowH * (i + 1) + frac);
-                    bool    isActive = (gi.orderIdx == curOrder);
-                    float   maxA     = (isMeasure || isBeat) ? 160.f : 70.f;
-                    if (!isActive) maxA *= 0.35f;
-                    uint8_t a        = (uint8_t)(maxA * float(nFit - i) / float(nFit));
-                    ImVec4  base     = (isMeasure || isBeat) ? kTextNormal
-                                                              : ImVec4{180/255.f, 180/255.f, 210/255.f, 1.f};
-                    ImU32   col      = IM_COL32((uint8_t)(base.x*255.f), (uint8_t)(base.y*255.f),
-                                               (uint8_t)(base.z*255.f), a);
+                    float   yPos     = floorf(cp.y + m_chanH - m_rowH * i - frac);
+                    float   dist     = std::max(0.f, float(i - 1) + frac / m_rowH);  // rows above header edge
+                    // Same colour as the real row numbers at the edge, fading out with distance
+                    float   fade     = std::max(0.f, 1.f - dist / float(nFit));
+                    auto    dimIt    = m_slotDim.find(gi.orderIdx);
+                    float   dim      = dimIt != m_slotDim.end() ? dimIt->second
+                                     : (gi.orderIdx == curOrder ? 1.0f : 0.5f);
+                    ImVec4  base     = (isMeasure || isBeat) ? kTextNormal : kDim;
+                    ImU32   col      = ImGui::ColorConvertFloat4ToU32(
+                        {base.x * dim, base.y * dim, base.z * dim, base.w * fade * fade});
                     char buf[8]; snprintf(buf, sizeof(buf), "%3d", gi.local);
                     cdl->AddText(g_fontRowNum, g_fontRowNum->LegacySize,
                                  {cp.x + m_rowNumW - 22.f - 7.f, yPos + 3.f},
@@ -1130,19 +1136,17 @@ void TrackerView::drawPatternPanel(float /*x*/, float /*y*/, float /*w*/, float 
     }
 
     if (forceScroll) {
-        newScrollY = floorf(newScrollY / rowH) * rowH;
-        newScrollY = std::max(0.f, std::min(newScrollY, float(totalRows) * rowH));
+        float actualMax = ImGui::GetScrollMaxY();
+        if (newScrollY >= actualMax) {
+            newScrollY = actualMax;  // allow reaching the true scroll bottom
+        } else {
+            newScrollY = floorf(newScrollY / rowH) * rowH;
+        }
+        newScrollY = std::max(0.f, newScrollY);
         ImGui::SetScrollY(newScrollY);
         m_scrollY = newScrollY;
-    } else if (m_rowH > 0.f) {
-        float snapped = floorf(currentScrollY / m_rowH) * m_rowH;
-        snapped = std::max(0.f, std::min(snapped, float(totalRows) * rowH));
-        if (fabsf(snapped - currentScrollY) > 0.5f) {
-            ImGui::SetScrollY(snapped);
-            m_scrollY = snapped;
-        } else {
-            m_scrollY = currentScrollY;
-        }
+    } else {
+        m_scrollY = currentScrollY;
     }
     if (forceScrollX) {
         float maxScrollX = std::max(0.f, float(nch) * (m_colStep > 0.f ? m_colStep : m_cellW) - (avail.x - m_rowNumW - kSbSize));
@@ -1488,6 +1492,22 @@ void TrackerView::drawPatternPanel(float /*x*/, float /*y*/, float /*w*/, float 
     }
     }
     clipper.End();
+
+    // Pad content so scrollMaxY is a multiple of rowH — ensures no partial row at
+    // the top when fully scrolled to the bottom. Uses measured heights: visH omits the
+    // header's cell padding and always reserves room for a horizontal scrollbar.
+    {
+        const ImGuiWindow* w = ImGui::GetCurrentWindow();
+        const float contentH = w->DC.CursorPos.y - w->DC.CursorStartPos.y;
+        const float minRowH  = 2.f * ImGui::GetStyle().CellPadding.y;
+        float pad = fmodf(w->InnerRect.GetHeight() - contentH, rowH);
+        if (pad < 0.f) pad += rowH;
+        if (pad > 0.5f) {
+            if (pad < minRowH) pad += rowH;  // a row can't be shorter than its own cell padding
+            ImGui::TableNextRow(ImGuiTableRowFlags_None, pad);
+        }
+    }
+
     if (m_fontMono) ImGui::PopFont();
     ImGui::EndTable();
 

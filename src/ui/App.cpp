@@ -219,6 +219,8 @@ App::App() : m_controller(m_state), m_audio(m_state), m_tracker(m_state), m_gene
     g_glowKnobs   = m_settings.glowKnobs   / 5.f;
     m_tracker.setContinuousScroll(m_settings.continuousScroll);
     m_audio.setFT2VolumeRamping(m_settings.ft2VolumeRamping);
+    m_audio.setAmigaSound(static_cast<SoundModule::AmigaSound>(m_settings.resampling));
+    m_audio.setStereoSeparation(m_settings.stereoSeparation);
     m_audio.setAudioConfig(m_settings.audioDeviceIndex, m_settings.sampleRate);
     m_midi.setSource(m_settings.midiInputIndex);
 
@@ -236,6 +238,8 @@ App::App() : m_controller(m_state), m_audio(m_state), m_tracker(m_state), m_gene
         g_glowKnobs   = s.glowKnobs   / 5.f;
         m_tracker.setContinuousScroll(s.continuousScroll);
         m_audio.setFT2VolumeRamping(s.ft2VolumeRamping);
+        m_audio.setAmigaSound(static_cast<SoundModule::AmigaSound>(s.resampling));
+        m_audio.setStereoSeparation(s.stereoSeparation);
         m_audio.setAudioConfig(s.audioDeviceIndex, s.sampleRate);
         if (audioChanged && m_audio.isRunning()) {
             m_audio.stop();

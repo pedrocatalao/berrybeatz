@@ -97,6 +97,43 @@ void SettingsView::drawAudioTab()
     }
 
     ImGui::Spacing();
+
+    // ── Resampling ─────────────────────────────────────────────────────────
+    ImGui::TextUnformatted("Resampling");
+    ImGui::SameLine();
+    ImGui::TextDisabled("(?)");
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("How samples are played in MOD, MED, OKT and other Amiga formats.\n"
+                          "Amiga 1200 is brighter than Amiga 500. XM, IT and S3M are not affected.");
+    ImGui::SetNextItemWidth(-1.f);
+
+    static const char* kResamplingLabels[] = {"Smooth", "Amiga 500", "Amiga 1200"};
+    if (ImGui::Combo("##resampling", &m_pending.resampling, kResamplingLabels, 3))
+        if (onApply) onApply(m_pending);
+
+    ImGui::Spacing();
+
+    // ── Stereo separation ──────────────────────────────────────────────────
+    ImGui::TextUnformatted("Stereo Separation");
+    ImGui::SameLine();
+    ImGui::TextDisabled("(?)");
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("How far apart channels sit in MOD, MED, OKT and other Amiga formats.\n"
+                          "Full plays each channel on one side only. XM, IT and S3M are not affected.\n"
+                          "Fine-tune the open song with Stereo Sep in Properties.");
+    ImGui::SetNextItemWidth(-1.f);
+
+    static const int   kSepValues[] = {60, 100, 200};
+    static const char* kSepLabels[] = {"Narrow", "Normal", "Full (Amiga)"};
+    int sepIdx = 1;
+    for (int i = 0; i < 3; ++i)
+        if (kSepValues[i] == m_pending.stereoSeparation) { sepIdx = i; break; }
+    if (ImGui::Combo("##stereosep", &sepIdx, kSepLabels, 3)) {
+        m_pending.stereoSeparation = kSepValues[sepIdx];
+        if (onApply) onApply(m_pending);
+    }
+
+    ImGui::Spacing();
     if (ImGui::Checkbox("FT2 accurate volume ramping", &m_pending.ft2VolumeRamping))
         if (onApply) onApply(m_pending);
     ImGui::SameLine();
@@ -105,7 +142,7 @@ void SettingsView::drawAudioTab()
         ImGui::SetTooltip("Enables 5ms note attack ramps as in original FastTracker 2.\nDisabled matches OpenMPT desktop default (punchier attacks).");
 
     ImGui::Spacing();
-    ImGui::TextDisabled("Audio changes take effect when playback is next started.");
+    ImGui::TextDisabled("Device and sample rate changes take effect when playback is next started.");
 }
 
 bool SettingsView::isLearning() const { return m_learnTarget >= 0; }

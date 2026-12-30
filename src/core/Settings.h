@@ -17,6 +17,9 @@ struct Settings {
     bool wrapCursor        {false};
     bool continuousScroll  {false};
     bool ft2VolumeRamping  {false};
+    // Amiga-format modules only:
+    int  resampling        {1};    // SoundModule::AmigaSound: 0 = smooth, 1 = A500, 2 = A1200
+    int  stereoSeparation  {100};  // percent; 100 = 75/25 panning, 200 = hard left/right
     int  glowLogo    {5};   // 0 = off, 1–10 intensity
     int  glowVU      {5};
     int  glowPattern {5};

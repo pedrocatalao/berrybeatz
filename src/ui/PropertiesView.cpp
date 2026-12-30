@@ -226,8 +226,13 @@ void PropertiesView::render(float /*x*/, float /*y*/, float /*w*/, float /*h*/)
             ImGui::TextColored(kDim, "Interpolation");
             ImGui::TableSetColumnIndex(1);
             ImGui::SetNextItemWidth(-1.f);
+            const bool amigaSound = mod->usesAmigaSound();
+            ImGui::BeginDisabled(amigaSound);
             if (ImGui::Combo("##interp", &interpIdx, kInterpNames, 5))
                 m_ctrl->setInterpolation(kInterpVals[interpIdx]);
+            ImGui::EndDisabled();
+            if (amigaSound && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                ImGui::SetTooltip("Not used while Resampling is set to an Amiga mode (Config > Audio).");
 
             int ramping = mod->getRenderParam(SoundModule::RENDER_VOLUMERAMPING_STRENGTH);
             ImGui::TableNextRow();
